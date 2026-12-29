@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Minecraft: Погладь животных</title>
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: #5da630;
+    font-family: 'Courier New', Courier, monospace;
+    touch-action: none;
+  }
+  canvas {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #5da630;
+    z-index: 1;
+  }
+  #hud {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    z-index: 20;
+    pointer-events: none;
+  }
+  .hud-col {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .mc-box {
+    background: rgba(20, 20, 20, 0.8);
+    border: 3px solid #111;
+    box-shadow: inset 2px 2px 0 #7a7a7a, inset -2px -2px 0 #2b2b2b;
+    color: #ffffff;
+    padding: 8px 12px;
+    font-size: 15px;
+    font-weight: bold;
+    text-shadow: 2px 2px 0 #000;
+    pointer-events: auto;
+  }
+  #settingsBtn {
+    background: #6e6e6e;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  #settingsBtn:active {
+    background: #4e4e4e;
+    transform: translateY(2px);
+  }
+  #modalOverlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    z-index: 40;
+  }
+  #settingsModal {
+    display: none;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #c6c6c6;
+    border: 4px solid #000;
+    box-shadow: inset 4px 4px 0 #fff, inset -4px -4px 0 #555;
+    padding: 18px;
+    z-index: 50;
+    text-align: center;
+    width: 270px;
+  }
+  #settingsModal h3 {
+    margin-bottom: 12px;
+    color: #1a1a1a;
+    font-size: 18px;
+  }
+  .mc-btn {
+    display: block;
+    width: 100%;
+    margin: 8px 0;
+    padding: 11px;
+    background: #7a7a7a;
+    color: #fff;
+    border: 3px solid #000;
+    box-shadow: inset 2px 2px 0 #b0b0b0, inset -2px -2px 0 #3d3d3d;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: bold;
+    text-shadow: 1px 1px 0 #000;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .mc-btn.active {
+    background: #3fa343;
+    box-shadow: inset 2px 2px 0 #7ae07e, inset -2px -2px 0 #1f6322;
+  }
+  #closeSettings {
+    margin-top: 12px;
+    background: #a83232;
+  }
+  #joyZone {
+    position: fixed;
+    bottom: 24px;
+    left: 24px;
+    width: 126px;
+    height: 126px;
+    background: rgba(255, 255, 255, 0.22);
+    border: 3px solid rgba(255, 255, 255, 0.55);
+    border-radius: 50%;
+    z-index: 20;
+    touch-action: none;
+  }
+  #joyStick {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 50px;
+    height: 50px;
+    margin: -25px 0 0 -25px;
+    background: rgba(255, 255, 255, 0.88);
+    border: 3px solid #222;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  #petBtn {
+    position: fixed;
+    bottom: 32px;
+    right: 24px;
+    width: 132px;
+    height: 90px;
+    background: #4caf50;
+    color: #fff;
+    border: 4px solid #163317;
+    box-shadow: inset 3px 3px 0 #81c784, inset -3px -3px 0 #2e7d32, 0 5px 0 #111;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: bold;
+    text-shadow: 2px 2px 0 #000;
+    cursor: pointer;
+    z-index: 20;
+    touch-action: manipulation;
+  }
+  #petBtn:active {
+    transform: translateY(4px);
+    box-shadow: inset 2px 2px 0 #2e7d32, 0 1px 0 #111;
+  }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div class="hud-col">
+    <div class="mc-box">Всего поглажено: <span id="petCount">0</span></div>
+    <div class="mc-box">Сгущёнка: <span id="milkPct">100</span>%</div>
+  </div>
+  <button type="button" id="settingsBtn" class="mc-box">⚙️ Настройки</button>
+</div>
+
+<div id="modalOverlay"></div>
+<div id="settingsModal">
+  <h3>Настройки</h3>
+  <button type="button" class="mc-btn fps-btn" data-fps="30">30 FPS</button>
+  <button type="button" class="mc-btn fps-btn active" data-fps="60">60 FPS</button>
+  <button type="button" class="mc-btn fps-btn" data-fps="120">120 FPS</button>
+  <button type="button" id="soundBtn" class="mc-btn active">Звук: ВКЛ</button>
+  <button type="button" id="closeSettings" class="mc-btn">Закрыть</button>
+</div>
+
+<div id="joyZone"><div id="joyStick"></div></div>
+<button type="button" id="petBtn">ПОГЛАДИТЬ</button>
+<canvas id="game"></canvas>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+
+  let W = 360;
+  let H = 640;
+
+  function resize() {
+    W = canvas.width = Math.max(window.innerWidth || 0, document.documentElement.clientWidth || 0, 320);
+    H = canvas.height = Math.max(window.innerHeight || 0, document.documentElement.clientHeight || 0, 480);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // Звуковой движок без внешних файлов
+  let soundOn = true;
+  let audioCtx = null;
+  function playTone(freqStart, freqEnd, duration) {
+    if (!soundOn) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freqStart, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(freqEnd, audioCtx.currentTime + duration);
+      gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch (e) {}
+  }
+
+  // Настройки и кнопки
+  let targetFPS = 60;
+  let frameInterval = 1000 / targetFPS;
+  let lastTime = performance.now();
+
+  const modal = document.getElementById('settingsModal');
+  const overlay = document.getElementById('modalOverlay');
+  const settingsBtn = document.getElementById('settingsBtn');
+  const closeBtn = document.getElementById('closeSettings');
+  const soundBtn = document.getElementById('soundBtn');
+  const petBtn = document.getElementById('petBtn');
+
+  function bindButton(el, fn) {
+    let locked = false;
+    el.addEventListener('pointerdown', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (locked) return;
+      locked = true;
+      setTimeout(function() { locked = false; }, 120);
+      fn();
+    });
+  }
+
+  function toggleModal(show) {
+    modal.style.display = show ? 'block' : 'none';
+    overlay.style.display = show ? 'block' : 'none';
+  }
+
+  bindButton(settingsBtn, function() { toggleModal(true); });
+  bindButton(closeBtn, function() { toggleModal(false); });
+  bindButton(overlay, function() { toggleModal(false); });
+
+  bindButton(soundBtn, function() {
+    soundOn = !soundOn;
+    soundBtn.textContent = soundOn ? 'Звук: ВКЛ' : 'Звук: ВЫКЛ';
+    soundBtn.classList.toggle('active', soundOn);
+  });
+
+  const fpsBtns = document.querySelectorAll('.fps-btn');
+  fpsBtns.forEach(function(btn) {
+    bindButton(btn, function() {
+      fpsBtns.forEach(function(b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      targetFPS = parseInt(btn.getAttribute('data-fps'), 10) || 60;
+      frameInterval = 1000 / targetFPS;
+    });
+  });
+
+  // Состояние игрока
+  const player = { x: 0, y: 0, speed: 4.5 };
+  let totalPetted = 0;
+  let milkLevel = 100;
+  const petCountEl = document.getElementById('petCount');
+  const milkPctEl = document.getElementById('milkPct');
+
+  let petAnim = 0;
+  let isPetting = false;
+  let walkBob = 0;
+
+  // Мир: трава, цветы, деревья, банка сгущёнки
+  const grass = [];
+  for (let i = 0; i < 180; i++) {
+    grass.push({
+      x: (Math.random() - 0.5) * 2200,
+      y: (Math.random() - 0.5) * 2200,
+      c: Math.random() > 0.5 ? '#4c9124' : '#6cb83b',
+      s: 16 + Math.floor(Math.random() * 2) * 8
+    });
+  }
+
+  const flowers = [];
+  const flowerColors = ['#ff3b3b', '#ffeb3b', '#ffffff'];
+  for (let i = 0; i < 45; i++) {
+    flowers.push({
+      x: (Math.random() - 0.5) * 1800,
+      y: (Math.random() - 0.5) * 1800,
+      c: flowerColors[i % flowerColors.length]
+    });
+  }
+
+  const trees = [];
+  for (let i = 0; i < 16; i++) {
+    trees.push({
+      x: (Math.random() - 0.5) * 1900,
+      y: (Math.random() - 0.5) * 1900
+    });
+  }
+
+  const milkCan = { x: 130, y: -60 };
+
+  // Животные
+  const animalTypes = [
+    { name: 'pig', body: '#f29cb0', head: '#f7b2c2', snout: '#e0758e' },
+    { name: 'cow', body: '#4a3525', spot: '#dcdcdc', head: '#5c4330', snout: '#b89f8d' },
+    { name: 'sheep', body: '#f0f0f0', head: '#d9b38c', snout: '#e899a8' }
+  ];
+
+  const animals = [];
+  for (let i = 0; i < 14; i++) {
+    animals.push({
+      type: animalTypes[i % 3],
+      x: i === 0 ? 0 : (Math.random() - 0.5) * 1000,
+      y: i === 0 ? -90 : (Math.random() - 0.5) * 1000,
+      vx: 0,
+      vy: 0,
+      timer: 40 + Math.random() * 90,
+      happy: 0
+    });
+  }
+
+  const hearts = [];
+
+  // Джойстик
+  const joyZone = document.getElementById('joyZone');
+  const joyStick = document.getElementById('joyStick');
+  let joyActive = false;
+  let joyX = 0;
+  let joyY = 0;
+
+  function moveJoy(clientX, clientY) {
+    const r = joyZone.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const max = r.width / 2 - 20;
+    const dist = Math.hypot(dx, dy);
+    if (dist > max) {
+      dx = (dx / dist) * max;
+      dy = (dy / dist) * max;
+    }
+    joyStick.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+    joyX = dx / max;
+    joyY = dy / max;
+    ctx.fillRect(sx - 16, y - 12, 14, 12);
+}
+ctx.fillStyle = a.type.head;
+ctx.fillRect(sx - 16, y - 34, 32, 26);
+ctx.fillStyle = '#111';
+ctx.fillRect(sx - 10, y - 26, 4, 6);
+ctx.fillRect(sx + 6, y - 26, 4, 6);
+ctx.fillStyle = a.type.snout;
+ctx.fillRect(sx - 10, y - 18, 20, 10);
+}
+// Квадрат прицела
+ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+ctx.lineWidth = 3;
+ctx.strokeRect(W / 2 - 45, H / 2 - 75, 90, 90);
+// Сердечки
+for (let i = 0; i < hearts.length; i++) {
+const h = hearts[i];
+ctx.fillStyle = '#ff2a2a';
+ctx.fillRect(h.x + camX - 6, h.y + camY - 5, 12, 10);
+}
+// Рука с 3-м белым пальцем посередине и сгущёнкой
+const push = Math.sin(petAnim) * 95;
+const swipe = Math.sin(petAnim * 2) * 28;
+const bobX = Math.cos(walkBob) * 6;
+const bobY = Math.abs(Math.sin(walkBob)) * 8;
+ctx.save();
+ctx.translate(W / 2 + swipe + bobX, H - 20 - push + bobY);
+ctx.fillStyle = '#b57b56';
+ctx.strokeStyle = '#3d2415';
+ctx.lineWidth = 4;
+ctx.fillRect(-55, -20, 110, 110);
+ctx.strokeRect(-55, -20, 110, 110);
+ctx.fillStyle = '#c48964';
+ctx.fillRect(-50, -52, 26, 36);
+ctx.strokeRect(-50, -52, 26, 36);
+ctx.fillRect(24, -52, 26, 36);
+ctx.strokeRect(24, -52, 26, 36);
+// 3-й палец посередине — белый
+ctx.fillStyle = '#ffffff';
+ctx.fillRect(-16, -98, 32, 82);
+ctx.strokeRect(-16, -98, 32, 82);
+// Сгущёнка на кончике белого пальца (масштабируется от запаса)
+const drip = Math.max(6, Math.round(24 * (milkLevel / 100)));
+ctx.fillStyle = '#fff5cc';
+ctx.fillRect(-14, -102, 28, drip);
+ctx.fillRect(-11, -102 + drip, 8, Math.round(drip * 0.7));
+ctx.fillRect(3, -102 + drip, 8, Math.round(drip * 0.85));
+ctx.restore();
+}
+function loop(timestamp) {
+requestAnimationFrame(loop);
+const elapsed = timestamp - lastTime;
+if (elapsed >= frameInterval) {
+lastTime = timestamp - (elapsed % frameInterval);
+update();
+draw();
+}
+}
+draw();
+requestAnimationFrame(loop);
+});
+  }
+
